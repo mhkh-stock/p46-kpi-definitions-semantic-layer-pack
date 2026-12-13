@@ -1,0 +1,18 @@
+step,component,amount_pkr,kind,running_total_pkr
+1,"Report A (Sales, old definition)",138017438,start,138017438
+2,Duplicate order rows counted twice,-1207263,adjust,136810175
+3,Cancelled orders included by Sales,-5613564,adjust,131196611
+4,Fully returned orders included by Sales,-3048866,adjust,128147745
+5,Pending (unfulfilled) orders included by Sales,-3685722,adjust,124462023
+6,Discounts (Sales reported list price),-7065966,adjust,117396057
+7,Tax included by Sales (not revenue),-14713278,adjust,102682779
+8,Partial returns on completed orders,-3270109,adjust,99412670
+9,Governed net revenue (the agreed number),99412670,subtotal,99412670
+10,Add: tax charged on completed orders (net of return tax),14208048,adjust,113620718
+11,Add: delivery fees on completed orders,408050,adjust,114028768
+12,Less: net cash movements after the 2026-11-30 cut-off,-4116294,adjust,109912474
+13,Less: still outstanding on completed orders (partial / unpaid),-11023270,adjust,98889204
+14,"Add: cash held on cancelled orders (prepaid, not yet refunded)",56373,adjust,98945577
+15,Add: advances held on pending orders,485121,adjust,99430698
+16,Add: cash held on returned orders (refund still pending),726802,adjust,100157500
+17,"Report B (Finance, old definition: net cash collected)",100157500,end,100157500

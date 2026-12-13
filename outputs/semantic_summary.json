@@ -1,0 +1,540 @@
+{
+  "sample": true,
+  "business": "Neelum General Wholesale, Muzaffarabad (FICTIONAL)",
+  "period_pkt": [
+    "2025-12-01",
+    "2026-11-30"
+  ],
+  "orders_raw_rows": 3585,
+  "orders_deduped": 3540,
+  "payments_raw_rows": 3914,
+  "payments_deduped": 3886,
+  "order_lines": 9300,
+  "customers": 650,
+  "products": 60,
+  "status_counts": {
+    "cancelled": 156,
+    "completed": 3221,
+    "pending": 77,
+    "returned": 86
+  },
+  "gross_revenue_pkr": 109748745,
+  "discounts_pkr": 7065966,
+  "net_revenue_pkr": 99412670,
+  "tax_net_pkr": 14208048,
+  "delivery_fees_pkr": 408050,
+  "invoiced_total_pkr": 114028768,
+  "orders_completed": 3221,
+  "units_sold_net": 78193,
+  "gross_margin_pkr": 31431118,
+  "collected_cash_pkr": 100157500,
+  "report_a_old_pkr": 138017438,
+  "report_b_old_pkr": 100157500,
+  "old_gap_pkr": 37859938,
+  "old_gap_pct_of_b": 37.8,
+  "governed_gap_pkr": 0,
+  "cash_completed_cutoff_pkr": 98889204,
+  "cash_after_cutoff_pkr": 4070292,
+  "outstanding_pkr": 11023270,
+  "refunds_at_cutoff_pkr": 6541153,
+  "returned_value_pkr": 5792731,
+  "discount_rate_pct": 6.44,
+  "margin_pct": 31.62,
+  "aov_net_pkr": 30863.91,
+  "collection_rate_pct": 86.72,
+  "return_rate_pct": 5.51,
+  "cancellation_rate_pct": 4.41,
+  "active_customers": 466,
+  "repeat_customers": 368,
+  "repeat_customer_rate_pct": 78.97,
+  "month_boundary_orders": 34,
+  "month_boundary_value_pkr": 1269824,
+  "duplicate_order_value_pkr": 1207263,
+  "duplicate_payment_value_pkr": 834502,
+  "metrics_governed": 19,
+  "views": [
+    "v_customer_metrics",
+    "v_metric_monthly",
+    "v_order_lines",
+    "v_order_money",
+    "v_orders_deduped",
+    "v_payments_deduped",
+    "v_product_metrics",
+    "v_reconciliation_bridge",
+    "v_report_a_old_monthly",
+    "v_report_b_old_monthly",
+    "v_reports_governed_monthly"
+  ],
+  "planted_traps": {
+    "cancelled": 156,
+    "pending": 77,
+    "returned_full": 86,
+    "partial_return_orders": 199,
+    "month_boundary_orders": 34,
+    "partial_paid": 393,
+    "unpaid_completed": 196,
+    "cash_after_cutoff_orders": 143,
+    "duplicate_order_rows": 45,
+    "duplicate_payment_rows": 28
+  },
+  "bridge": [
+    {
+      "step": 1,
+      "component": "Report A (Sales, old definition)",
+      "amount_pkr": 138017438,
+      "kind": "start",
+      "running_total_pkr": 138017438
+    },
+    {
+      "step": 2,
+      "component": "Duplicate order rows counted twice",
+      "amount_pkr": -1207263,
+      "kind": "adjust",
+      "running_total_pkr": 136810175
+    },
+    {
+      "step": 3,
+      "component": "Cancelled orders included by Sales",
+      "amount_pkr": -5613564,
+      "kind": "adjust",
+      "running_total_pkr": 131196611
+    },
+    {
+      "step": 4,
+      "component": "Fully returned orders included by Sales",
+      "amount_pkr": -3048866,
+      "kind": "adjust",
+      "running_total_pkr": 128147745
+    },
+    {
+      "step": 5,
+      "component": "Pending (unfulfilled) orders included by Sales",
+      "amount_pkr": -3685722,
+      "kind": "adjust",
+      "running_total_pkr": 124462023
+    },
+    {
+      "step": 6,
+      "component": "Discounts (Sales reported list price)",
+      "amount_pkr": -7065966,
+      "kind": "adjust",
+      "running_total_pkr": 117396057
+    },
+    {
+      "step": 7,
+      "component": "Tax included by Sales (not revenue)",
+      "amount_pkr": -14713278,
+      "kind": "adjust",
+      "running_total_pkr": 102682779
+    },
+    {
+      "step": 8,
+      "component": "Partial returns on completed orders",
+      "amount_pkr": -3270109,
+      "kind": "adjust",
+      "running_total_pkr": 99412670
+    },
+    {
+      "step": 9,
+      "component": "Governed net revenue (the agreed number)",
+      "amount_pkr": 99412670,
+      "kind": "subtotal",
+      "running_total_pkr": 99412670
+    },
+    {
+      "step": 10,
+      "component": "Add: tax charged on completed orders (net of return tax)",
+      "amount_pkr": 14208048,
+      "kind": "adjust",
+      "running_total_pkr": 113620718
+    },
+    {
+      "step": 11,
+      "component": "Add: delivery fees on completed orders",
+      "amount_pkr": 408050,
+      "kind": "adjust",
+      "running_total_pkr": 114028768
+    },
+    {
+      "step": 12,
+      "component": "Less: net cash movements after the 2026-11-30 cut-off",
+      "amount_pkr": -4116294,
+      "kind": "adjust",
+      "running_total_pkr": 109912474
+    },
+    {
+      "step": 13,
+      "component": "Less: still outstanding on completed orders (partial / unpaid)",
+      "amount_pkr": -11023270,
+      "kind": "adjust",
+      "running_total_pkr": 98889204
+    },
+    {
+      "step": 14,
+      "component": "Add: cash held on cancelled orders (prepaid, not yet refunded)",
+      "amount_pkr": 56373,
+      "kind": "adjust",
+      "running_total_pkr": 98945577
+    },
+    {
+      "step": 15,
+      "component": "Add: advances held on pending orders",
+      "amount_pkr": 485121,
+      "kind": "adjust",
+      "running_total_pkr": 99430698
+    },
+    {
+      "step": 16,
+      "component": "Add: cash held on returned orders (refund still pending)",
+      "amount_pkr": 726802,
+      "kind": "adjust",
+      "running_total_pkr": 100157500
+    },
+    {
+      "step": 17,
+      "component": "Report B (Finance, old definition: net cash collected)",
+      "amount_pkr": 100157500,
+      "kind": "end",
+      "running_total_pkr": 100157500
+    }
+  ],
+  "bridge_unexplained_pkr": 0,
+  "monthly": [
+    {
+      "month": "2025-12",
+      "gross_revenue_pkr": 7844915,
+      "discounts_pkr": 517968,
+      "net_revenue_pkr": 7212473,
+      "tax_net_pkr": 1013818,
+      "delivery_fees_pkr": 31950,
+      "invoiced_total_pkr": 8258241,
+      "orders_completed": 233,
+      "units_sold_net": 5847,
+      "gross_margin_pkr": 2254828,
+      "returned_value_pkr": 251962,
+      "orders_cancelled": 8,
+      "orders_total": 252,
+      "collected_cash_pkr": 5559692,
+      "report_a_old_pkr": 9579980,
+      "report_b_old_pkr": 5559692
+    },
+    {
+      "month": "2026-01",
+      "gross_revenue_pkr": 7881280,
+      "discounts_pkr": 558471,
+      "net_revenue_pkr": 7054313,
+      "tax_net_pkr": 1016403,
+      "delivery_fees_pkr": 28850,
+      "invoiced_total_pkr": 8099566,
+      "orders_completed": 221,
+      "units_sold_net": 5418,
+      "gross_margin_pkr": 2138179,
+      "returned_value_pkr": 590564,
+      "orders_cancelled": 11,
+      "orders_total": 238,
+      "collected_cash_pkr": 6085880,
+      "report_a_old_pkr": 10044248,
+      "report_b_old_pkr": 6085880
+    },
+    {
+      "month": "2026-02",
+      "gross_revenue_pkr": 8255640,
+      "discounts_pkr": 494185,
+      "net_revenue_pkr": 7528392,
+      "tax_net_pkr": 1100914,
+      "delivery_fees_pkr": 26750,
+      "invoiced_total_pkr": 8656056,
+      "orders_completed": 228,
+      "units_sold_net": 5822,
+      "gross_margin_pkr": 2422241,
+      "returned_value_pkr": 394245,
+      "orders_cancelled": 6,
+      "orders_total": 246,
+      "collected_cash_pkr": 8841351,
+      "report_a_old_pkr": 10033686,
+      "report_b_old_pkr": 8841351
+    },
+    {
+      "month": "2026-03",
+      "gross_revenue_pkr": 9384605,
+      "discounts_pkr": 541160,
+      "net_revenue_pkr": 8693436,
+      "tax_net_pkr": 1274160,
+      "delivery_fees_pkr": 34650,
+      "invoiced_total_pkr": 10002246,
+      "orders_completed": 262,
+      "units_sold_net": 6393,
+      "gross_margin_pkr": 2820911,
+      "returned_value_pkr": 315892,
+      "orders_cancelled": 15,
+      "orders_total": 288,
+      "collected_cash_pkr": 8770919,
+      "report_a_old_pkr": 11716561,
+      "report_b_old_pkr": 8770919
+    },
+    {
+      "month": "2026-04",
+      "gross_revenue_pkr": 8714125,
+      "discounts_pkr": 627715,
+      "net_revenue_pkr": 7752868,
+      "tax_net_pkr": 1122879,
+      "delivery_fees_pkr": 35600,
+      "invoiced_total_pkr": 8911347,
+      "orders_completed": 271,
+      "units_sold_net": 6400,
+      "gross_margin_pkr": 2416785,
+      "returned_value_pkr": 598156,
+      "orders_cancelled": 13,
+      "orders_total": 302,
+      "collected_cash_pkr": 7618763,
+      "report_a_old_pkr": 10859790,
+      "report_b_old_pkr": 7618763
+    },
+    {
+      "month": "2026-05",
+      "gross_revenue_pkr": 8897075,
+      "discounts_pkr": 563151,
+      "net_revenue_pkr": 7811509,
+      "tax_net_pkr": 1149497,
+      "delivery_fees_pkr": 31150,
+      "invoiced_total_pkr": 8992156,
+      "orders_completed": 249,
+      "units_sold_net": 5901,
+      "gross_margin_pkr": 2509568,
+      "returned_value_pkr": 863572,
+      "orders_cancelled": 13,
+      "orders_total": 274,
+      "collected_cash_pkr": 8314799,
+      "report_a_old_pkr": 11030448,
+      "report_b_old_pkr": 8314799
+    },
+    {
+      "month": "2026-06",
+      "gross_revenue_pkr": 9793450,
+      "discounts_pkr": 592945,
+      "net_revenue_pkr": 8938331,
+      "tax_net_pkr": 1269684,
+      "delivery_fees_pkr": 32900,
+      "invoiced_total_pkr": 10240915,
+      "orders_completed": 279,
+      "units_sold_net": 6903,
+      "gross_margin_pkr": 2854280,
+      "returned_value_pkr": 639490,
+      "orders_cancelled": 18,
+      "orders_total": 318,
+      "collected_cash_pkr": 10116319,
+      "report_a_old_pkr": 13170836,
+      "report_b_old_pkr": 10116319
+    },
+    {
+      "month": "2026-07",
+      "gross_revenue_pkr": 8701750,
+      "discounts_pkr": 556380,
+      "net_revenue_pkr": 7764550,
+      "tax_net_pkr": 1006690,
+      "delivery_fees_pkr": 31000,
+      "invoiced_total_pkr": 8802240,
+      "orders_completed": 268,
+      "units_sold_net": 6379,
+      "gross_margin_pkr": 2386788,
+      "returned_value_pkr": 500068,
+      "orders_cancelled": 13,
+      "orders_total": 296,
+      "collected_cash_pkr": 7609617,
+      "report_a_old_pkr": 10787408,
+      "report_b_old_pkr": 7609617
+    },
+    {
+      "month": "2026-08",
+      "gross_revenue_pkr": 8717085,
+      "discounts_pkr": 581156,
+      "net_revenue_pkr": 7700567,
+      "tax_net_pkr": 1108214,
+      "delivery_fees_pkr": 35650,
+      "invoiced_total_pkr": 8844431,
+      "orders_completed": 262,
+      "units_sold_net": 6275,
+      "gross_margin_pkr": 2423033,
+      "returned_value_pkr": 472124,
+      "orders_cancelled": 14,
+      "orders_total": 284,
+      "collected_cash_pkr": 8076588,
+      "report_a_old_pkr": 11036011,
+      "report_b_old_pkr": 8076588
+    },
+    {
+      "month": "2026-09",
+      "gross_revenue_pkr": 9744910,
+      "discounts_pkr": 573731,
+      "net_revenue_pkr": 8940103,
+      "tax_net_pkr": 1281890,
+      "delivery_fees_pkr": 36350,
+      "invoiced_total_pkr": 10258343,
+      "orders_completed": 289,
+      "units_sold_net": 6790,
+      "gross_margin_pkr": 2875310,
+      "returned_value_pkr": 424586,
+      "orders_cancelled": 14,
+      "orders_total": 322,
+      "collected_cash_pkr": 9924586,
+      "report_a_old_pkr": 12547503,
+      "report_b_old_pkr": 9924586
+    },
+    {
+      "month": "2026-10",
+      "gross_revenue_pkr": 10378660,
+      "discounts_pkr": 708174,
+      "net_revenue_pkr": 9552097,
+      "tax_net_pkr": 1371123,
+      "delivery_fees_pkr": 41900,
+      "invoiced_total_pkr": 10965120,
+      "orders_completed": 321,
+      "units_sold_net": 8021,
+      "gross_margin_pkr": 3033595,
+      "returned_value_pkr": 249000,
+      "orders_cancelled": 17,
+      "orders_total": 348,
+      "collected_cash_pkr": 9346263,
+      "report_a_old_pkr": 12973482,
+      "report_b_old_pkr": 9346263
+    },
+    {
+      "month": "2026-11",
+      "gross_revenue_pkr": 11435250,
+      "discounts_pkr": 750930,
+      "net_revenue_pkr": 10464031,
+      "tax_net_pkr": 1492776,
+      "delivery_fees_pkr": 41300,
+      "invoiced_total_pkr": 11998107,
+      "orders_completed": 338,
+      "units_sold_net": 8044,
+      "gross_margin_pkr": 3295600,
+      "returned_value_pkr": 493072,
+      "orders_cancelled": 14,
+      "orders_total": 372,
+      "collected_cash_pkr": 9892723,
+      "report_a_old_pkr": 14237485,
+      "report_b_old_pkr": 9892723
+    }
+  ],
+  "category_net_revenue": [
+    {
+      "category": "Electrical",
+      "net_revenue_pkr": 34950470,
+      "gross_margin_pkr": 13089617,
+      "units_sold_net": 13565
+    },
+    {
+      "category": "Kitchen",
+      "net_revenue_pkr": 25936585,
+      "gross_margin_pkr": 8465450,
+      "units_sold_net": 11816
+    },
+    {
+      "category": "Pantry",
+      "net_revenue_pkr": 17368155,
+      "gross_margin_pkr": 4422609,
+      "units_sold_net": 13413
+    },
+    {
+      "category": "Stationery",
+      "net_revenue_pkr": 7935625,
+      "gross_margin_pkr": 2337385,
+      "units_sold_net": 12600
+    },
+    {
+      "category": "Home Care",
+      "net_revenue_pkr": 7154541,
+      "gross_margin_pkr": 1571437,
+      "units_sold_net": 12936
+    },
+    {
+      "category": "Personal Care",
+      "net_revenue_pkr": 6067294,
+      "gross_margin_pkr": 1544620,
+      "units_sold_net": 13863
+    }
+  ],
+  "top_customers": [
+    {
+      "customer_id": "C0472",
+      "segment": "wholesale",
+      "city": "Mirpur",
+      "orders_completed": 36,
+      "net_revenue_pkr": 1839021,
+      "outstanding_pkr": 426366
+    },
+    {
+      "customer_id": "C0321",
+      "segment": "wholesale",
+      "city": "Bagh",
+      "orders_completed": 43,
+      "net_revenue_pkr": 1739576,
+      "outstanding_pkr": 291595
+    },
+    {
+      "customer_id": "C0616",
+      "segment": "wholesale",
+      "city": "Kotli",
+      "orders_completed": 33,
+      "net_revenue_pkr": 1620152,
+      "outstanding_pkr": 51656
+    },
+    {
+      "customer_id": "C0007",
+      "segment": "wholesale",
+      "city": "Mirpur",
+      "orders_completed": 36,
+      "net_revenue_pkr": 1616021,
+      "outstanding_pkr": 119525
+    },
+    {
+      "customer_id": "C0523",
+      "segment": "wholesale",
+      "city": "Bagh",
+      "orders_completed": 36,
+      "net_revenue_pkr": 1582040,
+      "outstanding_pkr": 285446
+    },
+    {
+      "customer_id": "C0273",
+      "segment": "wholesale",
+      "city": "Mirpur",
+      "orders_completed": 27,
+      "net_revenue_pkr": 1567665,
+      "outstanding_pkr": 82346
+    },
+    {
+      "customer_id": "C0311",
+      "segment": "wholesale",
+      "city": "Kotli",
+      "orders_completed": 37,
+      "net_revenue_pkr": 1477833,
+      "outstanding_pkr": 179344
+    },
+    {
+      "customer_id": "C0099",
+      "segment": "wholesale",
+      "city": "Mansehra",
+      "orders_completed": 26,
+      "net_revenue_pkr": 1413170,
+      "outstanding_pkr": 119546
+    },
+    {
+      "customer_id": "C0011",
+      "segment": "wholesale",
+      "city": "Abbottabad",
+      "orders_completed": 25,
+      "net_revenue_pkr": 1364885,
+      "outstanding_pkr": 95951
+    },
+    {
+      "customer_id": "C0460",
+      "segment": "wholesale",
+      "city": "Mansehra",
+      "orders_completed": 27,
+      "net_revenue_pkr": 1345568,
+      "outstanding_pkr": 40458
+    }
+  ]
+}

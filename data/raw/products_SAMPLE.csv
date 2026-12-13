@@ -1,0 +1,61 @@
+product_id,product_name,category,list_price_pkr,cost_pkr,tax_rate
+P001,Steel dinner set 24pc,Kitchen,4850,3080,0.18
+P002,Non-stick karahi 30cm,Kitchen,2650,1534,0.18
+P003,Electric kettle 1.8L,Kitchen,3290,2174,0.18
+P004,Pressure cooker 7L,Kitchen,5400,3281,0.18
+P005,Glass jug set 7pc,Kitchen,1450,992,0.18
+P006,Cutlery set 24pc,Kitchen,1980,1471,0.18
+P007,Frying pan 28cm,Kitchen,1725,1054,0.18
+P008,Tea flask 1L,Kitchen,1150,657,0.18
+P009,Storage jars 12pc,Kitchen,1290,748,0.18
+P010,Chopping board set,Kitchen,640,445,0.18
+P011,Detergent powder 3kg,Home Care,1180,917,0.18
+P012,Dishwash liquid 1L,Home Care,340,241,0.18
+P013,Floor cleaner 1.5L,Home Care,460,348,0.18
+P014,Bleach 1L,Home Care,210,133,0.18
+P015,Scrub pads 12pc,Home Care,180,100,0.18
+P016,Garbage bags 30pc,Home Care,390,294,0.18
+P017,Air freshener 300ml,Home Care,520,391,0.18
+P018,Mop with bucket,Home Care,1890,1356,0.18
+P019,Laundry soap 6pc,Home Care,420,321,0.18
+P020,Toilet cleaner 750ml,Home Care,310,177,0.18
+P021,Shampoo 650ml,Personal Care,890,520,0.18
+P022,Bath soap 4pc,Personal Care,360,260,0.18
+P023,Toothpaste 200g,Personal Care,295,217,0.18
+P024,Hand wash 500ml,Personal Care,330,253,0.18
+P025,Hair oil 200ml,Personal Care,450,358,0.18
+P026,Body lotion 400ml,Personal Care,620,457,0.18
+P027,Face wash 150ml,Personal Care,540,380,0.18
+P028,Tissue box 5pc,Personal Care,475,335,0.18
+P029,Cotton buds 200pc,Personal Care,160,94,0.18
+P030,Shaving foam 250ml,Personal Care,580,410,0.18
+P031,Basmati rice 10kg,Pantry,3850,2659,0.05
+P032,Cooking oil 5L,Pantry,2760,1857,0.05
+P033,Sugar 5kg,Pantry,820,474,0.05
+P034,Tea leaves 950g,Pantry,1640,1210,0.05
+P035,Red lentils 2kg,Pantry,690,520,0.05
+P036,Chickpeas 2kg,Pantry,780,562,0.05
+P037,Wheat flour 10kg,Pantry,1420,950,0.05
+P038,Salt 800g 6pc,Pantry,240,176,0.05
+P039,Spice box assorted,Pantry,960,741,0.05
+P040,Dates 1kg,Pantry,1100,747,0.05
+P041,LED bulb 12W 4pc,Electrical,720,401,0.18
+P042,Extension board 4-way,Electrical,980,679,0.18
+P043,Rechargeable fan,Electrical,6850,4055,0.18
+P044,Iron 1200W,Electrical,3450,2138,0.18
+P045,Hair dryer 1800W,Electrical,2980,1650,0.18
+P046,Power bank 10000mAh,Electrical,2650,1459,0.18
+P047,USB charger 25W,Electrical,850,571,0.18
+P048,Table lamp,Electrical,1540,947,0.18
+P049,Electric heater 2-bar,Electrical,5200,2876,0.18
+P050,Torch rechargeable,Electrical,690,442,0.18
+P051,Notebook A4 6pc,Stationery,780,567,0.0
+P052,Ball pens 50pc,Stationery,650,436,0.0
+P053,Geometry box,Stationery,420,300,0.0
+P054,A4 paper ream,Stationery,1150,787,0.0
+P055,File folders 12pc,Stationery,540,318,0.0
+P056,Glue sticks 12pc,Stationery,360,226,0.0
+P057,Markers 12pc,Stationery,480,303,0.0
+P058,Stapler with pins,Stationery,590,366,0.0
+P059,Calculator 12-digit,Stationery,1320,803,0.0
+P060,Envelopes 100pc,Stationery,450,328,0.0
