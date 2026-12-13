@@ -71,7 +71,10 @@ that every report reads.
 ## The method (plainly stated)
 
 **Define once:** `semantic/01–02` deduplicate (latest `ingested_at`
-wins per business key); `03–04` define line and order money in one
+wins per business key, later-landed row wins a same-second tie;
+identical re-landed customer/product/line/return rows are absorbed
+by the loader, conflicting duplicates and unknown references fail
+cleanly before anything is written); `03–04` define line and order money in one
 place; `05–09` expose monthly metrics, the two old reports, the
 bridge, and customer/product views. **Catalogue:** 19 metrics in
 `semantic/metric_catalogue.json`, each with formula, grain, filters,
@@ -87,8 +90,12 @@ re-derives the bridge, and recalculates the workbook in LibreOffice.
 set, not accounting or tax advice — the client's accountant confirms
 tax treatment. If a client's source has no stable order key or no
 ingestion timestamp, the deduplication rule is agreed before
-building. `--client` rebuilds from client-shaped CSVs and runs the
-generic checks; SAMPLE labels are renamed in a client delivery.
+building. `--client` rebuilds from client-shaped CSVs (any month
+count; period, business and labels are computed from the data, not
+typed) and runs the generic checks. The cash cut-off is a governed
+definition: it lives in `semantic/metric_catalogue.json`
+(`reporting_cutoff_pkt`) and the semantic SQL, and is changed in
+both together for a client period.
 
 ## What is inside
 

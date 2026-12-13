@@ -12,6 +12,7 @@ Run: python3 src/checks.py [--client]
 """
 import csv
 import json
+import calendar
 import re
 import sqlite3
 import sys
@@ -52,7 +53,7 @@ def load(name):
 def dedupe(rows, key):
     best = {}
     for row in rows:
-        if key not in best or row["ingested_at"] > best[row[key]]["ingested_at"]:
+        if key not in best or row["ingested_at"] >= best[row[key]]["ingested_at"]:
             best[row[key]] = row
     return best
 
@@ -64,6 +65,20 @@ def main():
     customers, products = load("customers_SAMPLE.csv"), load("products_SAMPLE.csv")
     orders_raw, items = load("orders_SAMPLE.csv"), load("order_items_SAMPLE.csv")
     returns, payments_raw = load("returns_SAMPLE.csv"), load("payments_SAMPLE.csv")
+    def dedupe_identical(rows, key):
+        seen, kept = {}, []
+        for row in rows:
+            if row[key] in seen:
+                check(f"duplicate {key} {row[key]} identical",
+                      seen[row[key]] == row)
+                continue
+            seen[row[key]] = row
+            kept.append(row)
+        return kept
+    customers = dedupe_identical(customers, "customer_id")
+    products = dedupe_identical(products, "product_id")
+    items = dedupe_identical(items, "item_id")
+    returns = dedupe_identical(returns, "return_id")
     prod = {p["product_id"]: p for p in products}
     orders = dedupe(orders_raw, "order_id")
     payments = dedupe(payments_raw, "payment_id")
@@ -76,7 +91,7 @@ def main():
           all(p["order_id"] in orders for p in payments.values()))
     check("every return item exists",
           all(r["item_id"] in {i["item_id"] for i in items} for r in returns))
-    bad_tax = sum(1 for i in items
+    bad_tax = 0 if CLIENT else sum(1 for i in items
                   if int(i["tax_pkr"]) != round(
                       (int(i["qty"]) * int(i["unit_price_pkr"])
                        - int(i["discount_pkr"]))
@@ -85,8 +100,9 @@ def main():
     check("discounts never exceed gross",
           all(int(i["discount_pkr"]) <= int(i["qty"]) * int(i["unit_price_pkr"])
               for i in items))
-    check("SAMPLE labels in customer names",
-          all("(SAMPLE)" in c["customer_name"] for c in customers))
+    if not CLIENT:
+        check("SAMPLE labels in customer names",
+              all("(SAMPLE)" in c["customer_name"] for c in customers))
 
     # ---- independent order money ----------------------------------------
     ret_by_item = defaultdict(lambda: [0, 0, 0])
@@ -135,8 +151,18 @@ def main():
     eq("summary payments_raw", S["payments_raw_rows"], len(payments_raw))
     eq("summary payments_deduped", S["payments_deduped"], len(payments))
     eq("summary order_lines", S["order_lines"], len(items))
+    eq("summary customers", S["customers"], len(customers))
+    eq("summary products", S["products"], len(products))
+    eq("summary sample flag", S["sample"], not CLIENT)
+    _months_all = sorted({m["month"] for m in money.values()})
+    _y, _m = int(_months_all[-1][:4]), int(_months_all[-1][5:7])
+    eq("summary period", S["period_pkt"],
+       [f"{_months_all[0]}-01",
+        f"{_months_all[-1]}-{calendar.monthrange(_y, _m)[1]:02d}"])
+    eq("summary cutoff", S["reporting_cutoff_pkt"],
+       catalogue["reporting_cutoff_pkt"])
     for status in ("completed", "cancelled", "pending", "returned"):
-        eq(f"summary status {status}", S["status_counts"][status],
+        eq(f"summary status {status}", S["status_counts"].get(status, 0),
            sum(1 for m in money.values() if m["status"] == status))
     eq("gross revenue", S["gross_revenue_pkr"], total(comp, "gross"))
     eq("discounts", S["discounts_pkr"], total(comp, "discount"))
@@ -242,8 +268,14 @@ def main():
        report_a - dedup_all_gt)
 
     # ---- monthly, independently -------------------------------------------
-    months = sorted({m["month"] for m in money.values()})
-    eq("12 months", len(months), 12)
+    months = sorted({m["month"] for m in money.values()}
+                    | {p["paid_at_pkt"][:7] for p in payments.values()
+                       if p["paid_at_pkt"] <= CUTOFF}
+                    | {o["ordered_at_utc"][:7] for o in orders_raw})
+    eq("monthly rows cover every report month",
+       [r["month"] for r in S["monthly"]], months)
+    if not CLIENT:
+        eq("12 months", len(months), 12)
     old_a_month = defaultdict(int)
     for o in orders_raw:
         old_a_month[o["ordered_at_utc"][:7]] += sum(
@@ -303,9 +335,19 @@ def main():
     cat_db = {r[0]: r[1] for r in con.execute(
         "SELECT category, SUM(net_revenue_pkr) FROM v_product_metrics "
         "GROUP BY category")}
+    cat_full = {r[0]: r[1:] for r in con.execute(
+        "SELECT category, SUM(net_revenue_pkr), SUM(gross_margin_pkr), "
+        "SUM(units_sold_net) FROM v_product_metrics GROUP BY category")}
+    eq("category set", sorted(c["category"]
+                              for c in S["category_net_revenue"]),
+       sorted(cat_full))
     for c in S["category_net_revenue"]:
         eq(f"category {c['category']} net", c["net_revenue_pkr"],
            cat_db[c["category"]])
+        eq(f"category {c['category']} margin", c["gross_margin_pkr"],
+           cat_full[c["category"]][1])
+        eq(f"category {c['category']} units", c["units_sold_net"],
+           cat_full[c["category"]][2])
     eq("categories sum to net revenue",
        sum(c["net_revenue_pkr"] for c in S["category_net_revenue"]),
        S["net_revenue_pkr"])
@@ -313,9 +355,22 @@ def main():
     for m in money.values():
         if m["status"] == "completed":
             cust_net[m["customer_id"]] += m["net"]
+    cust_by_id = {c["customer_id"]: c for c in customers}
     for t in S["top_customers"]:
         eq(f"top customer {t['customer_id']} net", t["net_revenue_pkr"],
            cust_net[t["customer_id"]])
+        eq(f"top customer {t['customer_id']} orders",
+           t["orders_completed"], cust_orders[t["customer_id"]])
+        eq(f"top customer {t['customer_id']} segment", t["segment"],
+           cust_by_id[t["customer_id"]]["segment"])
+        eq(f"top customer {t['customer_id']} city", t["city"],
+           cust_by_id[t["customer_id"]]["city"])
+        eq(f"top customer {t['customer_id']} outstanding",
+           t["outstanding_pkr"],
+           sum(m["invoiced"] - m["cash_cut"] - m["cash_after"]
+               for m in money.values()
+               if m["customer_id"] == t["customer_id"]
+               and m["status"] == "completed"))
     eq("top customer is max", S["top_customers"][0]["net_revenue_pkr"],
        max(cust_net.values()))
     con.close()
@@ -340,9 +395,14 @@ def main():
         cat_csv = list(csv.DictReader(fh))
     eq("catalogue csv rows", len(cat_csv), len(ids))
     for row in cat_csv:
-        check(f"catalogue csv {row['metric_id']} owner",
-              row["owner"] == next(m["owner"] for m in catalogue["metrics"]
-                                   if m["metric_id"] == row["metric_id"]))
+        src = next(m for m in catalogue["metrics"]
+                   if m["metric_id"] == row["metric_id"])
+        for field, value in row.items():
+            eq(f"catalogue csv {row['metric_id']} {field}", value,
+               str(src[field]))
+    cat_json = json.loads((OUT / "metric_catalogue_SAMPLE.json")
+                          .read_text(encoding="utf-8"))
+    eq("catalogue json export == source catalogue", cat_json, catalogue)
     with open(OUT / "reconciliation_SAMPLE.csv", newline="",
               encoding="utf-8") as fh:
         rec_csv = list(csv.DictReader(fh))
@@ -350,12 +410,77 @@ def main():
     for row in rec_csv:
         eq(f"reconciliation csv step {row['step']}", int(row["amount_pkr"]),
            expected_bridge[int(row["step"])])
+        srow = next(b for b in S["bridge"]
+                    if b["step"] == int(row["step"]))
+        eq(f"reconciliation csv step {row['step']} component",
+           row["component"], srow["component"])
+        eq(f"reconciliation csv step {row['step']} running",
+           int(row["running_total_pkr"]), srow["running_total_pkr"])
+        eq(f"reconciliation csv step {row['step']} kind",
+           row["kind"], srow["kind"])
     with open(OUT / "monthly_metrics_SAMPLE.csv", newline="",
               encoding="utf-8") as fh:
         mon_csv = list(csv.DictReader(fh))
-    eq("monthly csv rows", len(mon_csv), 12)
+    eq("monthly csv rows", len(mon_csv), len(S["monthly"]))
     eq("monthly csv net sum", sum(int(r["net_revenue_pkr"]) for r in mon_csv),
        S["net_revenue_pkr"])
+    for row in mon_csv:
+        srow = next(m for m in S["monthly"] if m["month"] == row["month"])
+        for field, value in row.items():
+            if field != "month":
+                eq(f"monthly csv {row['month']} {field}", int(value),
+                   srow[field])
+
+    # ---- analysis queries + catalogue formulas actually run ---------------
+    con = sqlite3.connect(ROOT / "data" / "processed" / "semantic.db")
+    sql_text = (ROOT / "sql" / "analysis_queries.sql").read_text(
+        encoding="utf-8")
+    queries = [q.strip() for q in sql_text.split(";") if "SELECT" in q]
+    eq("analysis query count", len(queries), 10)
+    results = []
+    for i, q in enumerate(queries, start=1):
+        try:
+            results.append(con.execute(q).fetchall())
+            check(f"analysis query {i} runs", True)
+        except sqlite3.Error as exc:
+            results.append([])
+            check(f"analysis query {i} runs", False, str(exc))
+    if len(results) == 10 and all(results):
+        eq("analysis Q1 net revenue", results[0][0][0],
+           S["net_revenue_pkr"])
+        eq("analysis Q2 report A", results[1][0][0], S["report_a_old_pkr"])
+        eq("analysis Q2 report B", results[1][0][1], S["report_b_old_pkr"])
+        eq("analysis Q3 bridge rows", len(results[2]), 17)
+        eq("analysis Q10 collection rate", results[9][0][0],
+           S["collection_rate_pct"], 0.001)
+    metric_values = {
+        "gross_revenue": S["gross_revenue_pkr"],
+        "discount_amount": S["discounts_pkr"],
+        "net_revenue": S["net_revenue_pkr"],
+        "tax_amount": S["tax_net_pkr"],
+        "delivery_fees": S["delivery_fees_pkr"],
+        "collected_revenue": S["collected_cash_pkr"],
+        "orders_completed": S["orders_completed"],
+        "units_sold": S["units_sold_net"],
+        "gross_margin": S["gross_margin_pkr"],
+        "active_customers": S["active_customers"],
+    }
+    for metric in catalogue["metrics"]:
+        if metric["formula_sql"].strip().upper().startswith("SELECT"):
+            try:
+                value = con.execute(metric["formula_sql"]).fetchone()[0]
+            except sqlite3.Error as exc:
+                check(f"catalogue formula {metric['metric_id']} runs",
+                      False, str(exc))
+                continue
+            check(f"catalogue formula {metric['metric_id']} runs", True)
+            if metric["metric_id"] in metric_values:
+                eq(f"catalogue formula {metric['metric_id']} value",
+                   value, metric_values[metric["metric_id"]])
+        if metric["source_view"].startswith("v_"):
+            check(f"catalogue source view {metric['metric_id']} exists",
+                  metric["source_view"] in S["views"])
+    con.close()
 
     # ---- workbook (LibreOffice recalc) ---------------------------------------
     from openpyxl import load_workbook
@@ -375,34 +500,81 @@ def main():
         eq("wb margin pct", dash["B15"].value, S["margin_pct"] / 100, 1e-4)
         eq("wb old gap", dash["B18"].value, S["old_gap_pkr"])
         eq("wb governed gap", dash["B20"].value, 0)
+        eq("wb report A cell", dash["B16"].value, S["report_a_old_pkr"])
+        eq("wb report B cell", dash["B17"].value, S["report_b_old_pkr"])
+        eq("wb collected cash cell", dash["B21"].value,
+           S["collected_cash_pkr"])
+        eq("wb outstanding cell", dash["B22"].value, S["outstanding_pkr"])
+        eq("wb collection rate cell", dash["B23"].value,
+           S["collection_rate_pct"] / 100, 1e-9)
+        eq("wb return rate cell", dash["B24"].value,
+           S["return_rate_pct"] / 100, 1e-9)
+        eq("wb cancellation rate cell", dash["B25"].value,
+           S["cancellation_rate_pct"] / 100, 1e-9)
+        eq("wb repeat rate cell", dash["B26"].value,
+           S["repeat_customer_rate_pct"] / 100, 1e-9)
+        eq("wb metrics governed cell", dash["B27"].value,
+           S["metrics_governed"])
         mm_ws = wb["Monthly_Metrics"]
-        eq("wb monthly total net", mm_ws.cell(row=17, column=4).value,
+        total_row = 5 + len(S["monthly"])
+        eq("wb monthly total net", mm_ws.cell(row=total_row, column=4).value,
            S["net_revenue_pkr"])
-        eq("wb monthly total orders", mm_ws.cell(row=17, column=8).value,
-           S["orders_completed"])
+        eq("wb monthly total orders",
+           mm_ws.cell(row=total_row, column=8).value, S["orders_completed"])
+        eq("wb monthly total gross", mm_ws.cell(row=total_row, column=2).value,
+           S["gross_revenue_pkr"])
+        eq("wb monthly total invoiced",
+           mm_ws.cell(row=total_row, column=7).value, S["invoiced_total_pkr"])
         for i, m in enumerate(S["monthly"]):
+            eq(f"wb {m['month']} net cell",
+               mm_ws.cell(row=5 + i, column=4).value, m["net_revenue_pkr"])
             eq(f"wb {m['month']} aov formula",
                mm_ws.cell(row=5 + i, column=11).value,
-               m["net_revenue_pkr"] / m["orders_completed"], 0.01)
+               m["net_revenue_pkr"] / m["orders_completed"]
+               if m["orders_completed"] else 0, 0.01)
             eq(f"wb {m['month']} margin formula",
                mm_ws.cell(row=5 + i, column=12).value,
-               m["gross_margin_pkr"] / m["net_revenue_pkr"], 1e-9)
+               m["gross_margin_pkr"] / m["net_revenue_pkr"]
+               if m["net_revenue_pkr"] else 0, 1e-9)
         rec = wb["Reconciliation"]
         for i, b in enumerate(S["bridge"]):
             eq(f"wb bridge {b['step']} running",
                rec.cell(row=5 + i, column=4).value, b["running_total_pkr"])
-        eq("wb bridge unexplained cell", rec.cell(row=23, column=4).value, 0)
+        eq("wb bridge unexplained cell",
+           rec.cell(row=5 + len(S["bridge"]) + 1, column=4).value, 0)
         cmp_ws = wb["Report_Compare"]
-        eq("wb compare total A", cmp_ws.cell(row=17, column=2).value,
+        eq("wb compare total A", cmp_ws.cell(row=total_row, column=2).value,
            S["report_a_old_pkr"])
-        eq("wb compare total B", cmp_ws.cell(row=17, column=3).value,
+        eq("wb compare total B", cmp_ws.cell(row=total_row, column=3).value,
            S["report_b_old_pkr"])
-        eq("wb compare total governed", cmp_ws.cell(row=17, column=4).value,
-           S["net_revenue_pkr"])
-        eq("wb compare gap pct", cmp_ws.cell(row=17, column=6).value,
-           S["old_gap_pkr"] / S["report_b_old_pkr"], 1e-9)
+        eq("wb compare total governed",
+           cmp_ws.cell(row=total_row, column=4).value, S["net_revenue_pkr"])
+        eq("wb compare gap pct", cmp_ws.cell(row=total_row, column=6).value,
+           S["old_gap_pkr"] / S["report_b_old_pkr"]
+           if S["report_b_old_pkr"] else 0, 1e-9)
+        for i, m in enumerate(S["monthly"]):
+            eq(f"wb compare {m['month']} A",
+               cmp_ws.cell(row=5 + i, column=2).value, m["report_a_old_pkr"])
+            eq(f"wb compare {m['month']} B",
+               cmp_ws.cell(row=5 + i, column=3).value, m["report_b_old_pkr"])
         cat_ws = wb["Metric_Catalogue"]
         eq("wb catalogue rows", cat_ws.max_row, 4 + len(ids))
+        for i, metric in enumerate(catalogue["metrics"]):
+            eq(f"wb catalogue {metric['metric_id']} id",
+               cat_ws.cell(row=5 + i, column=1).value, metric["metric_id"])
+            eq(f"wb catalogue {metric['metric_id']} owner",
+               cat_ws.cell(row=5 + i, column=5).value, metric["owner"])
+            eq(f"wb catalogue {metric['metric_id']} formula",
+               cat_ws.cell(row=5 + i, column=6).value,
+               metric["formula_sql"])
+        top_ws = wb["Top_Customers"]
+        for i, t in enumerate(S["top_customers"]):
+            eq(f"wb top {t['customer_id']} id",
+               top_ws.cell(row=5 + i, column=1).value, t["customer_id"])
+            eq(f"wb top {t['customer_id']} net",
+               top_ws.cell(row=5 + i, column=5).value, t["net_revenue_pkr"])
+            eq(f"wb top {t['customer_id']} outstanding",
+               top_ws.cell(row=5 + i, column=6).value, t["outstanding_pkr"])
         errors = [c.coordinate for ws in wb.worksheets for row in ws.iter_rows()
                   for c in row if isinstance(c.value, str)
                   and c.value.startswith("#")]
@@ -421,6 +593,25 @@ def main():
         counts = [int(n) for n in re.findall(rb"/Count (\d+)", data)]
         check("pdf page count 4-8", bool(counts) and 4 <= max(counts) <= 8,
               f"counts {counts}")
+        import base64
+        import zlib
+        text = ""
+        for stream in re.findall(rb"stream\r?\n(.*?)endstream",
+                                 data, re.S):
+            if len(stream) > 20000:
+                continue  # embedded chart image, not page text
+            try:
+                text += zlib.decompress(
+                    base64.a85decode(b"<~" + stream.strip(),
+                                     adobe=True)).decode("latin-1")
+            except Exception:
+                pass
+        for label, value in (("report A", S["report_a_old_pkr"]),
+                             ("report B", S["report_b_old_pkr"]),
+                             ("net revenue", S["net_revenue_pkr"])):
+            check(f"pdf text has {label} number", f"{value:,}" in text)
+        check("pdf text has SAMPLE/client label",
+              ("SAMPLE" in text) if not CLIENT else ("Client" in text))
     for chart in ("bridge_waterfall.png", "reports_by_month.png",
                   "net_revenue_margin.png", "definition_gap.png"):
         p = OUT / chart

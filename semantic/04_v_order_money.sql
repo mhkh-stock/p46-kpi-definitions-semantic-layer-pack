@@ -1,5 +1,5 @@
 -- Semantic layer 04: one row per order with every money component.
--- This is the single place order money is defined; all 18 governed
+-- This is the single place order money is defined; all 19 governed
 -- metrics and the reconciliation bridge read from here.
 -- Reporting cut-off: 2026-11-30 (PKT). Cash after the cut-off is kept
 -- in its own column, never silently dropped or silently included.

@@ -23,7 +23,7 @@ def main():
     for step in steps:
         print(f"== src/{step}")
         cmd = [sys.executable, str(ROOT / "src" / step)]
-        if client and step == "checks.py":
+        if client and step in ("analysis.py", "checks.py"):
             cmd.append("--client")
         r = subprocess.run(cmd, cwd=ROOT)
         if r.returncode != 0:

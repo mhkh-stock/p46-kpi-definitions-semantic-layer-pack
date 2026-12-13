@@ -23,6 +23,13 @@ OUT = ROOT / "outputs"
 S = json.loads((OUT / "semantic_summary.json").read_text(encoding="utf-8"))
 CAT = json.loads((OUT / "metric_catalogue_SAMPLE.json").read_text(encoding="utf-8"))
 M = S["monthly"]
+SAMPLE = S.get("sample", True)
+TAG = "SAMPLE" if SAMPLE else "client data"
+import calendar as _cal
+PERIOD = (f"{_cal.month_abbr[int(S['period_pkt'][0][5:7])]} "
+          f"{S['period_pkt'][0][:4]} - "
+          f"{_cal.month_abbr[int(S['period_pkt'][1][5:7])]} "
+          f"{S['period_pkt'][1][:4]}")
 NAVY, TEAL, GREY = "1A5276", "148F77", "F2F3F4"
 TITLE = Font(bold=True, size=14, color=NAVY)
 HEAD = Font(bold=True, color="FFFFFF")
@@ -40,8 +47,8 @@ def sheet(wb, name, title, widths, first=False):
     ws.page_setup.fitToWidth = 1
     ws["A1"] = title
     ws["A1"].font = TITLE
-    ws["A2"] = ("SAMPLE data -- Neelum General Wholesale, Muzaffarabad "
-                "(fictional), Dec 2025 - Nov 2026. Not real client work.")
+    ws["A2"] = (f"{TAG} data -- {S['business']}, {PERIOD}."
+                + (" Not real client work." if SAMPLE else ""))
     ws["A2"].font = Font(italic=True, size=9, color="666666")
     for i, w in enumerate(widths, start=1):
         ws.column_dimensions[get_column_letter(i)].width = w
@@ -64,13 +71,14 @@ def main():
     lines = [
         ("Question", "Why do two reports show two different revenues?"),
         ("Answer", "They used two different definitions. This pack governs "
-                   "one definition per metric (19 metrics), implements it "
+                   "one definition per metric "
+                   f"({S['metrics_governed']} metrics), implements it "
                    "once as SQL views, and reconciles the old reports to "
                    "the rupee."),
         ("Report A (old)", f"Sales: PKR {S['report_a_old_pkr']:,} -- gross + tax, "
                            "every status, duplicates counted, UTC month."),
         ("Report B (old)", f"Finance: PKR {S['report_b_old_pkr']:,} -- net cash "
-                           "collected by 2026-11-30, payment month."),
+                           f"collected by {S['reporting_cutoff_pkt']}, payment month."),
         ("Old gap", f"PKR {S['old_gap_pkr']:,} ({S['old_gap_pct_of_b']}% of Report B)"),
         ("Governed revenue", f"Net revenue PKR {S['net_revenue_pkr']:,} -- both "
                              "reports now read this one number; gap PKR 0."),
@@ -79,7 +87,10 @@ def main():
                        "Reconciliation for the rupee-by-rupee bridge, "
                        "Monthly_Metrics / Report_Compare for the months."),
         ("Honesty", "SAMPLE data for a fictional business, generated with "
-                    "seed 46 to plant the traps. Method is real; business is not."),
+                    "seed 46 to plant the traps. Method is real; business is not."
+                    if SAMPLE else
+                    "Built from the client extracts in data/raw/; "
+                    "definitions and cut-off as governed in the catalogue."),
     ]
     r = 4
     for k, v in lines:
@@ -90,7 +101,7 @@ def main():
         r += 1
 
     # ---- Monthly_Metrics first (dashboard formulas point at it) ------
-    ws = sheet(wb, "Monthly_Metrics", "Governed monthly metrics (SAMPLE)",
+    ws = sheet(wb, "Monthly_Metrics", f"Governed monthly metrics ({TAG})",
                [12, 17, 15, 17, 15, 13, 17, 13, 13, 16, 12, 12])
     cols = ["Month (PKT)", "Gross revenue", "Discounts", "Net revenue",
             "Tax (net)", "Delivery", "Invoiced total", "Orders",
@@ -105,23 +116,23 @@ def main():
         for j, k in enumerate(keys, start=2):
             c = ws.cell(row=r, column=j, value=m[k])
             c.number_format = PKR
-        ws.cell(row=r, column=11, value=f"=D{r}/H{r}").number_format = PKR
-        ws.cell(row=r, column=12, value=f"=J{r}/D{r}").number_format = PCT
+        ws.cell(row=r, column=11, value=f"=IF(H{r}=0,0,D{r}/H{r})").number_format = PKR
+        ws.cell(row=r, column=12, value=f"=IF(D{r}=0,0,J{r}/D{r})").number_format = PCT
     r = 5 + len(M)
     ws.cell(row=r, column=1, value="TOTAL").font = BOLD
     for j in range(2, 11):
         col = get_column_letter(j)
         c = ws.cell(row=r, column=j, value=f"=SUM({col}5:{col}{r-1})")
         c.number_format = PKR; c.font = BOLD
-    ws.cell(row=r, column=11, value=f"=D{r}/H{r}").number_format = PKR
-    ws.cell(row=r, column=12, value=f"=J{r}/D{r}").number_format = PCT
+    ws.cell(row=r, column=11, value=f"=IF(H{r}=0,0,D{r}/H{r})").number_format = PKR
+    ws.cell(row=r, column=12, value=f"=IF(D{r}=0,0,J{r}/D{r})").number_format = PCT
     ws.cell(row=r, column=11).font = BOLD
     ws.cell(row=r, column=12).font = BOLD
     total_row = r
     ws.freeze_panes = "A5"
 
     # ---- KPI_Dashboard -------------------------------------------------
-    ws = sheet(wb, "KPI_Dashboard", "Governed KPIs (SAMPLE, live formulas)",
+    ws = sheet(wb, "KPI_Dashboard", f"Governed KPIs ({TAG}, live formulas)",
                [42, 22, 58])
     header(ws, 4, ["KPI (governed definition)", "Value", "Definition / note"])
     mm = f"Monthly_Metrics"
@@ -139,7 +150,7 @@ def main():
         ("Gross margin", f"={mm}!J{total_row}", PKR, "Net revenue - COGS kept"),
         ("Gross margin %", f"=B14/B5", PCT, "Margin / net revenue"),
         ("Report A old (Sales)", S["report_a_old_pkr"], PKR, "Ungoverned: gross+tax, all statuses, duplicates, UTC month"),
-        ("Report B old (Finance)", S["report_b_old_pkr"], PKR, "Ungoverned: net cash by 2026-11-30"),
+        ("Report B old (Finance)", S["report_b_old_pkr"], PKR, f"Ungoverned: net cash by {S['reporting_cutoff_pkt']}"),
         ("Old gap A - B", "=B16-B17", PKR, "Explained rupee-by-rupee in Reconciliation"),
         ("Old gap % of B", "=B18/B17", PCT, ""),
         ("Governed gap (rebuilt A - rebuilt B)", 0, PKR, "Both read net revenue: PKR 0"),
@@ -164,7 +175,7 @@ def main():
         r += 1
 
     # ---- Metric_Catalogue ---------------------------------------------
-    ws = sheet(wb, "Metric_Catalogue", "Governed metric catalogue v1.0 (SAMPLE business)",
+    ws = sheet(wb, "Metric_Catalogue", f"Governed metric catalogue v{CAT['version']} ({TAG})",
                [24, 34, 10, 24, 16, 52, 44])
     header(ws, 4, ["Metric ID", "Name", "Unit", "Grain", "Owner",
                    "Formula (SQL / derived)", "Definition"])
@@ -182,7 +193,7 @@ def main():
 
     # ---- Reconciliation -------------------------------------------------
     ws = sheet(wb, "Reconciliation",
-               "Bridge: Report A -> governed net revenue -> Report B (SAMPLE)",
+               f"Bridge: Report A -> governed net revenue -> Report B ({TAG})",
                [8, 62, 20, 20, 14])
     header(ws, 4, ["Step", "Component", "Amount (PKR)",
                    "Running total (live formula)", "Kind"])
@@ -214,7 +225,7 @@ def main():
 
     # ---- Report_Compare ---------------------------------------------------
     ws = sheet(wb, "Report_Compare",
-               "Old reports vs governed, by month (SAMPLE)",
+               f"Old reports vs governed, by month ({TAG})",
                [12, 19, 19, 19, 19, 14])
     header(ws, 4, ["Month", "Report A old", "Report B old",
                    "Governed net revenue", "Old gap A-B", "Gap % of B"])
@@ -232,7 +243,7 @@ def main():
         col = get_column_letter(j)
         c = ws.cell(row=r, column=j, value=f"=SUM({col}5:{col}{r-1})")
         c.number_format = PKR; c.font = BOLD
-    ws.cell(row=r, column=6, value=f"=E{r}/C{r}").number_format = PCT
+    ws.cell(row=r, column=6, value=f"=IF(C{r}=0,0,E{r}/C{r})").number_format = PCT
     ws.cell(row=r, column=6).font = BOLD
     ws.cell(row=r + 2, column=1,
             value="Note: old A is by UTC order month, old B by payment month, "
@@ -241,7 +252,7 @@ def main():
     ws.merge_cells(start_row=r + 2, start_column=1, end_row=r + 2, end_column=6)
 
     # ---- Top_Customers -----------------------------------------------------
-    ws = sheet(wb, "Top_Customers", "Top customers by governed net revenue (SAMPLE)",
+    ws = sheet(wb, "Top_Customers", f"Top customers by governed net revenue ({TAG})",
                [16, 16, 18, 14, 19, 19])
     header(ws, 4, ["Customer", "Segment", "City", "Orders",
                    "Net revenue", "Outstanding"])
@@ -267,9 +278,9 @@ def main():
                           "the raw tables and are quantified in the bridge."),
         ("Timezone", "Business month = PKT order month. UTC timestamps are "
                      "kept only to reproduce (and measure) the old error."),
-        ("Cut-off", "Cash is stated at 2026-11-30; later cash is its own "
-                    "bridge line, never silently in or out."),
-        ("Limits", "SAMPLE data, one fictional business, 12 months, PKR only, "
+        ("Cut-off", f"Cash is stated at {S['reporting_cutoff_pkt']}; later "
+                    "cash is its own bridge line, never silently in or out."),
+        ("Limits", f"{TAG} data, {len(M)} months ({PERIOD}), PKR only, "
                    "whole rupees. Definitions are a starting governance "
                    "set, not accounting advice; tax treatment must be "
                    "confirmed with the client's accountant."),

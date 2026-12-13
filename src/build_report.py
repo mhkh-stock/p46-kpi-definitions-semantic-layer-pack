@@ -18,6 +18,13 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "outputs"
 S = json.loads((OUT / "semantic_summary.json").read_text(encoding="utf-8"))
 CAT = json.loads((OUT / "metric_catalogue_SAMPLE.json").read_text(encoding="utf-8"))
+SAMPLE = S.get("sample", True)
+TAG = "SAMPLE" if SAMPLE else "client data"
+import calendar as _cal
+PERIOD = (f"{_cal.month_abbr[int(S['period_pkt'][0][5:7])]} "
+          f"{S['period_pkt'][0][:4]} - "
+          f"{_cal.month_abbr[int(S['period_pkt'][1][5:7])]} "
+          f"{S['period_pkt'][1][:4]}")
 NAVY = colors.HexColor("#1A5276")
 styles = getSampleStyleSheet()
 H1 = ParagraphStyle("H1x", parent=styles["Heading1"], textColor=NAVY, fontSize=17)
@@ -52,7 +59,8 @@ def footer(canvas, doc):
     canvas.setFillColor(colors.HexColor("#666666"))
     canvas.drawString(15 * mm, 12 * mm,
                       "SAMPLE -- Neelum General Wholesale is fictional; "
-                      "all data is synthetic demo data.")
+                      "all data is synthetic demo data." if SAMPLE else
+                      f"Client data -- {S['business']}, {PERIOD}.")
     canvas.drawRightString(195 * mm, 12 * mm, f"Page {doc.page}")
     canvas.restoreState()
 
@@ -61,16 +69,20 @@ def main():
     doc = SimpleDocTemplate(str(OUT / "kpi_semantic_report_SAMPLE.pdf"),
                             pagesize=A4, leftMargin=15 * mm, rightMargin=15 * mm,
                             topMargin=16 * mm, bottomMargin=16 * mm,
-                            title="P46 KPI Definitions & Semantic Layer (SAMPLE)",
-                            author="Hashir (SAMPLE delivery)")
+                            title=f"P46 KPI Definitions & Semantic Layer ({TAG})",
+                            author="Hashir (SAMPLE delivery)" if SAMPLE else "Hashir")
     e = []
     e.append(Paragraph("Why do two reports show two different revenues?", H1))
     e.append(Paragraph(
-        "P46 -- KPI Definitions &amp; Semantic Layer Pack (SAMPLE delivery). "
-        "Neelum General Wholesale, Muzaffarabad is a <b>fictional</b> business; "
-        f"the {S['orders_deduped']:,} orders over Dec 2025 - Nov 2026 are "
-        "synthetic demo data generated with planted definitional traps. "
-        "This is never claimed as real client work; it proves the method.", BODY))
+        f"P46 -- KPI Definitions &amp; Semantic Layer Pack ({TAG} delivery). "
+        + ("Neelum General Wholesale, Muzaffarabad is a <b>fictional</b> "
+           "business; " if SAMPLE else f"{S['business']}; ")
+        + f"the {S['orders_deduped']:,} orders over {PERIOD} "
+        + ("are synthetic demo data generated with planted definitional "
+           "traps. This is never claimed as real client work; it proves "
+           "the method." if SAMPLE else
+           "are the client extracts as landed, deduplicated under the "
+           "governed rules."), BODY))
     e.append(Spacer(1, 4 * mm))
     e.append(table([
         ["Report", "Old definition", "Old number"],
@@ -78,7 +90,8 @@ def main():
          "pending, returned included), duplicate rows counted, month by UTC",
          pkr(S["report_a_old_pkr"])],
         ["B -- Finance", "Net cash collected (payments - refunds) by "
-         "2026-11-30, month by payment date", pkr(S["report_b_old_pkr"])],
+         f"{S['reporting_cutoff_pkt']}, month by payment date",
+         pkr(S["report_b_old_pkr"])],
         ["Gap", f"{S['old_gap_pct_of_b']}% of Report B -- neither team made an "
          "arithmetic error; they answered different questions", pkr(S["old_gap_pkr"])],
         ["Governed", "Net revenue: gross - discounts - returns, excl. tax and "
@@ -155,7 +168,8 @@ def main():
         data.append([m["month"], f"{m['report_a_old_pkr']:,}",
                      f"{m['report_b_old_pkr']:,}", f"{m['net_revenue_pkr']:,}",
                      f"{m['orders_completed']:,}",
-                     f"{100*m['gross_margin_pkr']/m['net_revenue_pkr']:.1f}%"])
+                     f"{100*m['gross_margin_pkr']/m['net_revenue_pkr']:.1f}%"
+                     if m['net_revenue_pkr'] else "n/a"])
     data.append(["TOTAL", f"{S['report_a_old_pkr']:,}", f"{S['report_b_old_pkr']:,}",
                  f"{S['net_revenue_pkr']:,}", f"{S['orders_completed']:,}",
                  f"{S['margin_pct']}%"])
@@ -183,11 +197,11 @@ def main():
         "collected revenue (cash) are both governed, both reported, and "
         "never compared as if they were the same number.",
         "<b>State the cut-off and timezone.</b> PKT order month; cash at "
-        "2026-11-30 with later cash as its own named line.",
+        f"{S['reporting_cutoff_pkt']} with later cash as its own named line.",
         "<b>Verify independently.</b> src/checks.py recomputes every "
         "headline from the raw CSVs without SQL, re-derives the bridge, "
         "and recalculates the workbook formulas in LibreOffice.",
-        "<b>Limits.</b> SAMPLE data, one fictional business, 12 months, "
+        f"<b>Limits.</b> {TAG} data, {len(S['monthly'])} months ({PERIOD}), "
         "PKR only, whole rupees. This is a governance starting set, not "
         "accounting or tax advice -- the client's accountant confirms "
         "tax treatment. Real client data with messier keys (no stable "

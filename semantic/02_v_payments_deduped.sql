@@ -9,7 +9,7 @@ SELECT payment_id, order_id, paid_at_pkt, amount_pkr, kind, method,
        substr(paid_at_pkt, 1, 7) AS paid_month_pkt
 FROM (
     SELECT *, ROW_NUMBER() OVER (
-        PARTITION BY payment_id ORDER BY ingested_at DESC) AS rn
+        PARTITION BY payment_id ORDER BY ingested_at DESC, rowid DESC) AS rn
     FROM payments
 )
 WHERE rn = 1;

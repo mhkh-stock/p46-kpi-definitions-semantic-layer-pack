@@ -19,6 +19,13 @@ from matplotlib.ticker import FuncFormatter
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "outputs"
 S = json.loads((OUT / "semantic_summary.json").read_text(encoding="utf-8"))
+SAMPLE = S.get("sample", True)
+TAG = "SAMPLE" if SAMPLE else "client data"
+import calendar as _cal
+def _mlabel(ym):
+    return f"{_cal.month_abbr[int(ym[5:7])]} {ym[:4]}"
+PERIOD = (f"{_mlabel(S['period_pkt'][0][:7])} - "
+          f"{_mlabel(S['period_pkt'][1][:7])}")
 M = S["monthly"]
 PKR_M = FuncFormatter(lambda v, _: f"{v/1e6:.0f}m")
 plt.rcParams.update({"font.size": 9, "axes.spines.top": False,
@@ -57,9 +64,9 @@ def waterfall():
     ax.set_xticks(range(len(labels)))
     ax.set_xticklabels(labels, fontsize=7.5, rotation=18, ha="right")
     ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:.0f}m"))
-    ax.set_ylabel("PKR millions (SAMPLE)")
+    ax.set_ylabel(f"PKR millions ({TAG})")
     ax.set_title("Why two reports disagreed: every rupee of the gap, named\n"
-                 "Neelum General Wholesale (fictional), Dec 2025 - Nov 2026",
+                 f"{S['business']}, {PERIOD}",
                  fontsize=10.5)
     save(fig, "bridge_waterfall.png")
 
@@ -79,7 +86,7 @@ def by_month():
                     color="#b03a2e", alpha=0.10)
     ax.set_xticks(list(x)); ax.set_xticklabels(months, rotation=30)
     ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:.0f}m"))
-    ax.set_ylabel("PKR millions (SAMPLE)")
+    ax.set_ylabel(f"PKR millions ({TAG})")
     ax.legend(fontsize=8, frameon=False, loc="upper left")
     ax.set_title("Same business, three 'revenues' -- until the definition was governed")
     save(fig, "reports_by_month.png")
@@ -88,7 +95,8 @@ def by_month():
 def revenue_margin():
     months = [m["month"][2:] for m in M]
     x = range(len(months))
-    margin_pct = [100 * m["gross_margin_pkr"] / m["net_revenue_pkr"] for m in M]
+    margin_pct = [100 * m["gross_margin_pkr"] / m["net_revenue_pkr"]
+                  if m["net_revenue_pkr"] else 0 for m in M]
     fig, ax = plt.subplots(figsize=(10, 4.4))
     ax.bar(x, [m["net_revenue_pkr"] / 1e6 for m in M], color="#2e86c1",
            label="Governed net revenue")
@@ -99,7 +107,7 @@ def revenue_margin():
     ax2.set_ylabel("Gross margin %")
     ax.set_xticks(list(x)); ax.set_xticklabels(months, rotation=30)
     ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:.0f}m"))
-    ax.set_ylabel("PKR millions (SAMPLE)")
+    ax.set_ylabel(f"PKR millions ({TAG})")
     h1, l1 = ax.get_legend_handles_labels()
     h2, l2 = ax2.get_legend_handles_labels()
     ax.legend(h1 + h2, l1 + l2, fontsize=8.5, frameon=False)
@@ -118,7 +126,7 @@ def definition_gap():
         ax.text(v / 1e6 + 0.25, i, f"PKR {v:,}", va="center", fontsize=8)
     ax.set_xlim(0, max(v for _, v in items) / 1e6 * 1.28)
     ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:.0f}m"))
-    ax.set_xlabel("PKR millions (SAMPLE) -- size of each definitional difference")
+    ax.set_xlabel(f"PKR millions ({TAG}) -- size of each definitional difference")
     ax.set_title("What each ungoverned choice was worth in the A-vs-B gap")
     save(fig, "definition_gap.png")
 

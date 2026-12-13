@@ -22,10 +22,19 @@ The rules below are the deliverable; the numbers prove they work.
 5. **Timezone and cut-off are part of the definition.** Business
    month = PKT order month. Cash is stated at 2026-11-30; later cash
    is its own bridge line.
-6. **Raw stays raw.** Duplicate rows remain in the raw tables;
-   deduplication (latest `ingested_at` wins per business key) is a
-   governed view, so the size of the duplicate problem stays
-   measurable instead of being silently cleaned away.
+6. **Raw stays raw.** Duplicate order/payment rows remain in the raw
+   tables; deduplication (latest `ingested_at` wins per business
+   key, later-landed row wins a same-second tie) is a governed
+   view, so the size of the duplicate problem stays measurable
+   instead of being silently cleaned away. Tables without an
+   ingestion timestamp (customers, products, lines, returns) absorb
+   identical re-landed rows in the loader; a conflicting duplicate,
+   an unknown customer/product/order reference, an ungoverned
+   status/kind, or a bad number/date fails cleanly with the file
+   and line named, and the last good database is left untouched.
+7. **Every month any report can see gets a row.** The monthly view
+   unions order months (PKT), cash months and old-Report-A months
+   (UTC), so monthly columns always sum to the period totals.
 
 ## How the bridge is built
 
@@ -55,6 +64,9 @@ reconcile, a definition has drifted — that is the alarm working.
 - A governance starting set, not accounting/tax advice.
 - Deduplication assumes a stable business key and an ingestion
   timestamp; without them, agree the rule with the client first.
+- The cash cut-off (2026-11-30 in this SAMPLE) is part of the
+  governed definition: change it in the catalogue and the semantic
+  SQL together, then re-run the bridge.
 - Definitions prove consistency, not correctness of policy: whether
   delivery fees *should* be revenue is a business decision the
   catalogue records, not one the SQL can make.

@@ -7,10 +7,12 @@ outputs/reconciliation_SAMPLE.csv and outputs/monthly_metrics_SAMPLE.csv.
 No metric is re-derived here: if it is not in a semantic view or the
 catalogue, it does not get reported.
 
-Run: python3 src/analysis.py   (after src/build_db.py)
+Run: python3 src/analysis.py [--client]   (after src/build_db.py)
 """
+import calendar
 import csv
 import json
+import sys
 import sqlite3
 from pathlib import Path
 
@@ -31,16 +33,29 @@ def rows(con, sql, args=()):
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     con = sqlite3.connect(ROOT / "data" / "processed" / "semantic.db")
-    manifest = json.loads((ROOT / "data" / "raw" / "data_manifest.json")
-                          .read_text(encoding="utf-8"))
+    client = "--client" in sys.argv
+    manifest_path = ROOT / "data" / "raw" / "data_manifest.json"
+    manifest = (json.loads(manifest_path.read_text(encoding="utf-8"))
+                if manifest_path.exists() and not client else {})
     catalogue = json.loads((ROOT / "semantic" / "metric_catalogue.json")
                            .read_text(encoding="utf-8"))
 
     comp = "FROM v_order_money WHERE status='completed'"
     s = {}
-    s["sample"] = True
-    s["business"] = "Neelum General Wholesale, Muzaffarabad (FICTIONAL)"
-    s["period_pkt"] = ["2025-12-01", "2026-11-30"]
+    s["sample"] = not client
+    s["business"] = ("Client business (client data)" if client else
+                     "Neelum General Wholesale, Muzaffarabad (FICTIONAL)")
+    s["reporting_cutoff_pkt"] = catalogue["reporting_cutoff_pkt"]
+    first_month, last_month = con.execute(
+        "SELECT MIN(order_month_pkt), MAX(order_month_pkt) "
+        "FROM v_orders_deduped").fetchone()
+    if first_month is None:
+        print("FAIL: no orders in the data -- governed headlines are "
+              "undefined", file=sys.stderr)
+        raise SystemExit(1)
+    y, m = int(last_month[:4]), int(last_month[5:7])
+    s["period_pkt"] = [f"{first_month}-01",
+                       f"{last_month}-{calendar.monthrange(y, m)[1]:02d}"]
     s["orders_raw_rows"] = q1(con, "SELECT COUNT(*) FROM orders")
     s["orders_deduped"] = q1(con, "SELECT COUNT(*) FROM v_orders_deduped")
     s["payments_raw_rows"] = q1(con, "SELECT COUNT(*) FROM payments")
@@ -48,8 +63,14 @@ def main():
     s["order_lines"] = q1(con, "SELECT COUNT(*) FROM order_items")
     s["customers"] = q1(con, "SELECT COUNT(*) FROM customers")
     s["products"] = q1(con, "SELECT COUNT(*) FROM products")
-    s["status_counts"] = {r["status"]: r["n"] for r in rows(
-        con, "SELECT status, COUNT(*) n FROM v_orders_deduped GROUP BY status")}
+    s["status_counts"] = {status: 0 for status in
+                          ("completed", "cancelled", "pending", "returned")}
+    s["status_counts"].update({r["status"]: r["n"] for r in rows(
+        con, "SELECT status, COUNT(*) n FROM v_orders_deduped GROUP BY status")})
+    if not s["status_counts"]["completed"]:
+        print("FAIL: no completed orders -- governed headlines are "
+              "undefined", file=sys.stderr)
+        raise SystemExit(1)
     s["gross_revenue_pkr"] = q1(con, f"SELECT SUM(gross_pkr) {comp}")
     s["discounts_pkr"] = q1(con, f"SELECT SUM(discount_pkr) {comp}")
     s["net_revenue_pkr"] = q1(con, f"SELECT SUM(net_revenue_pkr) {comp}")
@@ -61,13 +82,16 @@ def main():
     s["gross_margin_pkr"] = q1(
         con, f"SELECT SUM(net_revenue_pkr-cogs_net_pkr) {comp}")
     s["collected_cash_pkr"] = q1(
-        con, "SELECT SUM(report_b_revenue_pkr) FROM v_report_b_old_monthly")
+        con, "SELECT COALESCE(SUM(report_b_revenue_pkr),0) FROM v_report_b_old_monthly")
     s["report_a_old_pkr"] = q1(
-        con, "SELECT SUM(report_a_revenue_pkr) FROM v_report_a_old_monthly")
+        con, "SELECT COALESCE(SUM(report_a_revenue_pkr),0) FROM v_report_a_old_monthly")
     s["report_b_old_pkr"] = s["collected_cash_pkr"]
     s["old_gap_pkr"] = s["report_a_old_pkr"] - s["report_b_old_pkr"]
-    s["old_gap_pct_of_b"] = round(100 * s["old_gap_pkr"] / s["report_b_old_pkr"], 2)
-    s["governed_gap_pkr"] = 0  # both rebuilt reports read net_revenue
+    s["old_gap_pct_of_b"] = (round(100 * s["old_gap_pkr"] / s["report_b_old_pkr"], 2)
+                             if s["report_b_old_pkr"] else 0.0)
+    s["governed_gap_pkr"] = q1(
+        con, "SELECT COALESCE(SUM(governed_net_revenue_pkr),0) "
+             "FROM v_reports_governed_monthly") - s["net_revenue_pkr"]
     s["cash_completed_cutoff_pkr"] = q1(
         con, f"SELECT SUM(cash_at_cutoff_pkr) {comp}")
     s["cash_after_cutoff_pkr"] = q1(
@@ -79,22 +103,27 @@ def main():
     s["returned_value_pkr"] = q1(
         con, "SELECT SUM(returned_excl_tax_pkr) FROM v_order_money "
              "WHERE status IN ('completed','returned')")
-    s["discount_rate_pct"] = round(100 * s["discounts_pkr"] / s["gross_revenue_pkr"], 2)
-    s["margin_pct"] = round(100 * s["gross_margin_pkr"] / s["net_revenue_pkr"], 2)
+    s["discount_rate_pct"] = (round(100 * s["discounts_pkr"] / s["gross_revenue_pkr"], 2)
+                              if s["gross_revenue_pkr"] else 0.0)
+    s["margin_pct"] = (round(100 * s["gross_margin_pkr"] / s["net_revenue_pkr"], 2)
+                       if s["net_revenue_pkr"] else 0.0)
     s["aov_net_pkr"] = round(s["net_revenue_pkr"] / s["orders_completed"], 2)
-    s["collection_rate_pct"] = round(
-        100 * s["cash_completed_cutoff_pkr"] / s["invoiced_total_pkr"], 2)
+    s["collection_rate_pct"] = (
+        round(100 * s["cash_completed_cutoff_pkr"] / s["invoiced_total_pkr"], 2)
+        if s["invoiced_total_pkr"] else 0.0)
     sold_value = q1(con, "SELECT SUM(gross_pkr-discount_pkr) FROM v_order_money "
                          "WHERE status IN ('completed','returned')")
-    s["return_rate_pct"] = round(100 * s["returned_value_pkr"] / sold_value, 2)
+    s["return_rate_pct"] = (round(100 * s["returned_value_pkr"] / sold_value, 2)
+                            if sold_value else 0.0)
     s["cancellation_rate_pct"] = round(
         100 * s["status_counts"]["cancelled"] / s["orders_deduped"], 2)
     s["active_customers"] = q1(
         con, "SELECT COUNT(*) FROM v_customer_metrics WHERE orders_completed>0")
     s["repeat_customers"] = q1(
         con, "SELECT COUNT(*) FROM v_customer_metrics WHERE orders_completed>=2")
-    s["repeat_customer_rate_pct"] = round(
-        100 * s["repeat_customers"] / s["active_customers"], 2)
+    s["repeat_customer_rate_pct"] = (
+        round(100 * s["repeat_customers"] / s["active_customers"], 2)
+        if s["active_customers"] else 0.0)
     s["month_boundary_orders"] = q1(
         con, "SELECT COUNT(*) FROM v_orders_deduped "
              "WHERE order_month_pkt <> order_month_utc")
@@ -110,7 +139,7 @@ def main():
     s["metrics_governed"] = len(catalogue["metrics"])
     s["views"] = [r[0] for r in con.execute(
         "SELECT name FROM sqlite_master WHERE type='view' ORDER BY name")]
-    s["planted_traps"] = manifest["planted_traps"]
+    s["planted_traps"] = manifest.get("planted_traps", {})
 
     bridge = rows(con, "SELECT step, component, amount_pkr, kind "
                        "FROM v_reconciliation_bridge ORDER BY step")
